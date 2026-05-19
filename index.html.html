@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TechFix OS 98 - BOFH Edition</title>
+<style>
+  /* ZÁKLAD */
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    background-color: #008080; color: #000;
+    font-family: "MS Sans Serif", Tahoma, Arial, sans-serif;
+    font-size: 14px; margin: 0; padding: 0;
+    height: 100vh; width: 100vw; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  a { color: #0000EE; text-decoration: underline; cursor: pointer; }
+  a:visited { color: #551A8B; }
+
+  /* PLOCHA */
+  .desktop {
+    flex-grow: 1; position: relative; padding: 20px;
+    display: flex; flex-direction: column; gap: 20px; flex-wrap: wrap;
+    align-content: flex-start;
+  }
+  .desktop-icon { width: 85px; text-align: center; color: white; cursor: pointer; margin-bottom: 10px; }
+  .desktop-icon img { width: 40px; height: 40px; margin-bottom: 5px; image-rendering: pixelated; }
+  .desktop-icon span { display: block; padding: 2px; font-size: 12px; text-shadow: 1px 1px 1px black; }
+  .desktop-icon:active span, .desktop-icon.selected span { background: #000080; border: 1px dotted white; text-shadow: none; }
+
+  /* OKNA */
+  .window {
+    background-color: #c0c0c0;
+    border-top: 2px solid #ffffff; border-left: 2px solid #ffffff;
+    border-right: 2px solid #000000; border-bottom: 2px solid #000000;
+    position: absolute; display: flex; flex-direction: column;
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.5); z-index: 10;
+  }
+  .window.hidden { display: none !important; }
+  
+  .title-bar {
+    background-color: #000080; color: #ffffff; font-weight: bold;
+    padding: 3px 5px; display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+    cursor: move;
+  }
+  .title-bar.inactive { background-color: #808080; }
+  .title-bar-text { display: flex; align-items: center; gap: 5px; pointer-events: none; }
+  .title-bar-controls { display: flex; gap: 2px; cursor: default; }
+  
+  .btn-win {
+    background-color: #c0c0c0; border-top: 2px solid #ffffff; border-left: 2px solid #ffffff;
+    border-right: 2px solid #000000; border-bottom: 2px solid #000000;
+    font-weight: bold; color: #000; cursor: pointer; font-size: 11px;
+    padding: 0; min-width: 18px; height: 18px; line-height: 12px; text-align: center;
+  }
+  .btn-win:active { border-top: 2px solid #000000; border-left: 2px solid #000000; border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff; padding: 1px 0 -1px 0; }
+  
+  .content { padding: 15px; overflow-y: auto; flex-grow: 1; user-select: text; background: #c0c0c0; }
+  .content.bg-white { background: #ffffff; border: 2px inset #ffffff; margin: 5px; }
+
+  /* FORMULÁŘE A TLAČÍTKA */
+  .btn-action {
+    background-color: #c0c0c0; border-top: 2px solid #ffffff; border-left: 2px solid #ffffff;
+    border-right: 2px solid #808080; border-bottom: 2px solid #808080;
+    padding: 5px 15px; font-family: inherit; font-size: 14px; cursor: pointer; margin-top: 10px; color: black;
+  }
+  .btn-action:active { border-top: 2px solid #000000; border-left: 2px solid #000000; border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff; }
+  .input-3d {
+    background: #ffffff; border-top: 2px solid #808080; border-left: 2px solid #808080;
+    border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff;
+    padding: 4px; font-family: inherit; width: 100%; margin-bottom: 10px;
+  }
+  table.retro-table { width: 100%; border-collapse: collapse; background: #fff; border: 2px solid #808080; margin-bottom: 10px; }
+  table.retro-table th, table.retro-table td { border: 1px solid #808080; padding: 5px; text-align: left; }
+  table.retro-table th { background: #c0c0c0; }
+  hr.retro-hr { border: 0; border-top: 2px solid #808080; border-bottom: 2px solid #ffffff; margin: 15px 0; }
+
+  /* TASKBAR A START MENU */
+  .taskbar {
+    background-color: #c0c0c0; border-top: 2px solid #ffffff; height: 35px;
+    display: flex; align-items: center; padding: 0 5px; z-index: 100;
+  }
+  .start-btn {
+    background-color: #c0c0c0; border-top: 2px solid #ffffff; border-left: 2px solid #ffffff;
+    border-right: 2px solid #000000; border-bottom: 2px solid #000000;
+    font-weight: bold; padding: 4px 8px; display: flex; align-items: center; gap: 5px; cursor: pointer; margin-right: 10px;
+  }
+  .start-btn:active, .start-btn.active { border-top: 2px solid #000000; border-left: 2px solid #000000; border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff; }
+  
+  .taskbar-items { flex-grow: 1; display: flex; gap: 2px; overflow-x: auto; }
+  .taskbar-item {
+    background-color: #c0c0c0; border-top: 2px solid #ffffff; border-left: 2px solid #ffffff;
+    border-right: 2px solid #000000; border-bottom: 2px solid #000000;
+    padding: 4px 8px; font-size: 12px; cursor: pointer; max-width: 150px; min-width: 80px; overflow: hidden; white-space: nowrap;
+    display: flex; align-items: center; gap: 5px; font-weight: bold;
+  }
+  .taskbar-item.active { border-top: 2px solid #000000; border-left: 2px solid #000000; border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff; background-color: #e0e0e0; background-image: repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(0,0,0,0.05) 2px, rgba(0,0,0,0.05) 4px); }
+  
+  .clock { border-top: 2px solid #808080; border-left: 2px solid #808080; border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff; padding: 4px 10px; font-size: 12px; margin-left: auto; background: #c0c0c0; }
+
+  .start-menu {
+    position: absolute; bottom: 35px; left: 0; width: 220px; background: #c0c0c0;
+    border-top: 2px solid #ffffff; border-left: 2px solid #ffffff; border-right: 2px solid #000000; border-bottom: 2px solid #000000;
+    display: none; flex-direction: column; z-index: 999;
+  }
+  .start-menu.visible { display: flex; }
+  .start-menu-sidebar { background: linear-gradient(to top, #000080, #1084d0); color: white; font-weight: bold; writing-mode: vertical-rl; transform: rotate(180deg); padding: 5px; font-size: 18px; letter-spacing: 1px; }
+  .start-menu-items { flex-grow: 1; padding: 2px; display: flex; flex-direction: column; }
+  .start-item { padding: 8px 10px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .start-item:hover { background: #000080; color: white; }
+  .start-item img { width: 24px; height: 24px; }
+
+  /* BSOD, CLIPPY a VIZUÁLNÍ EFEKTY */
+  .bsod { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #0000aa; color: #fff; font-family: 'Courier New', Courier, monospace; font-size: 18px; padding: 50px; display: none; z-index: 9999; cursor: none; }
+  
+  .clippy { position: fixed; bottom: 50px; right: 50px; width: 160px; background: #ffffcc; border: 1px solid black; padding: 10px; box-shadow: 2px 2px 5px rgba(0,0,0,0.5); font-size: 12px; z-index: 900; display: none; border-radius: 10px 10px 10px 0; color: black; }
+  .clippy img { width: 40px; position: absolute; bottom: -30px; left: -20px; }
+
+  #paint-canvas { border: 2px inset #fff; background: white; cursor: crosshair; }
+
+  /* SPECIFICKÉ APLIKACE */
+  .ie-toolbar { background: #c0c0c0; border-bottom: 1px solid #808080; padding: 5px; display: flex; gap: 5px; align-items: center; }
+  .ie-toolbar input { flex-grow: 1; padding: 2px; font-family: 'MS Sans Serif'; }
+  .guestbook-entry { border: 2px inset #fff; padding: 8px; margin-bottom: 10px; background: #fdfdfd; }
+  
+  .winamp-display { background: black; color: #00ff00; font-family: 'Courier New', monospace; padding: 10px; border: 2px inset #fff; margin-bottom: 10px; font-weight: bold; }
+  .winamp-buttons button { font-weight: bold; margin-right: 5px; }
+
+  .mine-grid { display: grid; grid-template-columns: repeat(5, 30px); gap: 2px; justify-content: center; margin: 15px 0; }
+  .mine-cell { width: 30px; height: 30px; background: #c0c0c0; border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #808080; border-bottom: 2px solid #808080; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+  .mine-cell:active { border: 1px solid #808080; background: #e0e0e0; }
+</style>
+</head>
+<body id="os-body">
+
+  <div class="bsod" id="bsod" onclick="hideBSOD()">
+    <p>Windows</p><br>
+    <p>Závažná chyba 0E na adrese 0137:BFF9B3D4. Aplikace UZIVATEL.EXE provedla neplatnou operaci.</p>
+    <p>* Pravděpodobně jste se pokusili stáhnout více RAM z internetu.</p>
+    <p>* Nebo jste tiskárně ukázali, že spěcháte. Ony to vycítí.</p>
+    <p>* Pro objednání záchrany volejte TechFix: +420 777 000 000</p><br>
+    <p>Stisknutím libovolné klávesy (nebo kliknutím) předstírejte, že to udělalo samo a pokračujte...</p>
+  </div>
+
+  <div class="clippy" id="clippy" onclick="this.style.display='none'">
+    <img src="https://win98icons.alexmeub.com/icons/png/help_book_big-0.png" alt="Sponka">
+    <strong style="display:block; margin-bottom:5px;">Vidím, že se snažíte používat počítač!</strong>
+    To obvykle nedopadá dobře. Většinou to končí pláčem nebo požárem. Nemám radši rovnou vytočit hasiče a TechFix?<br><br>
+    <em>(Kliknutím mě pošlete do křemíkového pekla)</em>
+  </div>
+
+  <div class="desktop" onclick="closeStartMenu()">
+    <div class="desktop-icon" onclick="openWindow('win-tento-pc')">
+      <img src="https://win98icons.alexmeub.com/icons/png/computer_explorer-5.png"> <span>Tento počítač</span>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('win-sluzby')">
+      <img src="https://win98icons.alexmeub.com/icons/png/directory_wrench-0.png"> <span>Mé_Služby.exe</span>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('win-cenik')">
+      <img src="https://win98icons.alexmeub.com/icons/png/calculator-1.png"> <span>Ceník.xls</span>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('win-ie')">
+      <img src="https://win98icons.alexmeub.com/icons/png/msie1-0.png"> <span>Kniha Návštěv</span>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('win-paint')">
+      <img src="https://win98icons.alexmeub.com/icons/png/paint_file-1.png"> <span>Malování</span>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('win-kontakt')">
+      <img src="https://win98icons.alexmeub.com/icons/png/message_envelope_open-0.png"> <span>Zavolej_Mi.bat</span>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('win-hra')">
+      <img src="https://win98icons.alexmeub.com/icons/png/minesweeper-0.png"> <span>Hledání min</span>
+    </div>
+
+    <div class="desktop-icon" onclick="alert('Tato složka je prázdná. Stejně jako vaše naděje, že tenhle prehistorický počítač ještě někdy pojede rychle.')">
+      <img src="https://win98icons.alexmeub.com/icons/png/directory_closed-4.png"> <span>Nová složka (3)</span>
+    </div>
+
+    <div class="desktop-icon" onclick="openWindow('win-kos')" style="position: absolute; bottom: 20px; right: 20px;">
+      <img src="https://win98icons.alexmeub.com/icons/png/recycle_bin_full-4.png"> <span>Koš</span>
+    </div>
+    <div class="desktop-icon" onclick="triggerBSOD()" style="position: absolute; bottom: 100px; right: 20px;">
+      <img src="https://win98icons.alexmeub.com/icons/png/msg_warning-0.png"> <span>NEKLIKAT!!</span>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-tento-pc" style="top: 30px; left: 30px; width: 450px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-tento-pc')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/computer_explorer-5.png" width="14"> Tento počítač</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-tento-pc')">X</button></div>
+    </div>
+    <div class="content bg-white" style="display:flex; flex-direction:column;">
+      <div style="display: flex; gap: 30px; margin-bottom: 10px; flex-wrap: wrap;">
+        <div style="text-align:center; cursor:pointer;" onclick="alert('Vložte disketu do mechaniky A:...\n\nAha, vy žádnou nemáte. Tak to je konec.')">
+          <img src="https://win98icons.alexmeub.com/icons/png/floppy_drive_5_25-2.png" width="40"><br>Disketa 3,5" (A:)
+        </div>
+        <div style="text-align:center; cursor:pointer;" onclick="alert('Kapacita: 1.2 GB\nVolné místo: 0 KB\n\nMůže za to složka \'Křečci_v_rourach.avi\'. Smažte to.')">
+          <img src="https://win98icons.alexmeub.com/icons/png/hard_disk_drive-2.png" width="40"><br>Disk (C:)
+        </div>
+        <div style="text-align:center; cursor:pointer;" onclick="alert('Přehrávám CD: Kelly Family - Greatest Hits.\n\nJe to tam zaseknuté od Vánoc 1998. Nevyhazovat, hraje to dobře.')">
+          <img src="https://win98icons.alexmeub.com/icons/png/cd_drive-3.png" width="40"><br>CD-ROM (D:)
+        </div>
+      </div>
+      <hr class="retro-hr">
+      <h3>Informace o vašem šrotu:</h3>
+      <p><strong>Procesor:</strong> Intel Pentium 133 MHz (Šnek Edition)<br><strong>RAM:</strong> 16 MB (Polovina z toho je plná prachu)</p>
+      <button class="btn-action" onclick="openWindow('win-sluzby')">Zavolat doktora na tenhle zázrak</button>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-sluzby" style="top: 60px; left: 80px; width: 480px; height: 420px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-sluzby')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/directory_wrench-0.png" width="14"> Mé_Služby.exe</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-sluzby')">X</button></div>
+    </div>
+    <div class="content">
+      <h2 style="margin-top:0;">Co všechno umím opravit?</h2>
+      <p>Všechno, do čeho teče proud (a nestojí to v kuchyni).</p>
+      
+      <div class="bg-white" style="padding:10px; margin-bottom:10px;">
+        <h3 style="margin-top:0; color:#000080;">🔧 Hardware - Železná chirurgie</h3>
+        <ul style="margin-bottom:0;">
+          <li>Výměna displejů (ne, izolepa to fakt nespraví).</li>
+          <li>Zapojení kabelu, který jste zapomněli zapojit do zásuvky.</li>
+          <li>Přepastování CPU (aby to neznělo jako Boeing 737).</li>
+        </ul>
+      </div>
+      
+      <div class="bg-white" style="padding:10px; margin-bottom:10px;">
+        <h3 style="margin-top:0; color:#000080;">🌐 Sítě a Periferie</h3>
+        <ul style="margin-bottom:0;">
+          <li>Zapojení Wi-Fi (nastavím vám lepší heslo než "123456").</li>
+          <li><strong>Vymítání ďábla z tiskárny (Úspěšnost 50 %).</strong></li>
+        </ul>
+      </div>
+      
+      <div class="bg-white" style="padding:10px;">
+        <h3 style="margin-top:0; color:#000080;">💾 Software - Boj s blbostí</h3>
+        <ul style="margin-bottom:0;">
+          <li>Odstranění 25ti vyhledávacích lišt z vašeho prohlížeče.</li>
+          <li>Vysvětlení vaší mamince, že ten iPhone fakt nevyhrála.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-cenik" style="top: 90px; left: 120px; width: 550px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-cenik')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/calculator-1.png" width="14"> Ceník.xls</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-cenik')">X</button></div>
+    </div>
+    <div class="content bg-white">
+      <h2 style="margin-top:0;">Ceník služeb (Míra vaší účasti = příplatek)</h2>
+      <table class="retro-table">
+        <tr><th>Servisní úkon</th><th>Cena v Kč</th></tr>
+        <tr><td>Standardní oprava (necháte mě v klidu pracovat)</td><td>500 / hod.</td></tr>
+        <tr><td><strong>Oprava, u které mi stojíte za zády a dýcháte na krk</strong></td><td><strong>1 200 / hod.</strong></td></tr>
+        <tr><td><strong>Oprava, u které mi radíte ("Na YouTube to dělali jinak")</strong></td><td><strong>2 000 / hod.</strong></td></tr>
+        <tr><td style="color:red;"><strong>Oprava toho, co jste si sami "skoro spravili"</strong></td><td style="color:red;"><strong>5 000 / hod.</strong></td></tr>
+        <tr><td>Záchrana dat z utopeného notebooku</td><td>3 000 + litr Rumu</td></tr>
+        <tr><td>Hledání hesla, které "jste určitě neměnili"</td><td>500 / hodina pláče</td></tr>
+      </table>
+      <p style="font-size: 11px;">* Diagnostika je ZDARMA, pokud u toho nebudete moc brečet.</p>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-ie" style="top: 120px; left: 150px; width: 600px; height: 450px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-ie')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/msie1-0.png" width="14"> Internet Explorer - Kniha Návštěv</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-ie')">X</button></div>
+    </div>
+    <div class="ie-toolbar">
+      <span>Adresa:</span>
+      <input type="text" value="http://www.techfix-litomerice.wz.cz/guestbook.htm" readonly>
+      <button class="btn-action" style="margin-top:0; padding:2px 10px;" onclick="alert('Refresh... Načítám rychlostí 14.4 kbps. Dojděte si zatím na kávu.')">Obnovit</button>
+    </div>
+    <div class="content bg-white">
+      <div style="text-align: center; margin-bottom: 20px;">
+        <h1 style="color: #000080;">~ Kniha Návštěv (Guestbook) ~</h1>
+        <img src="https://cyber.dabamos.de/88x31/underconstruction.gif" alt="Under Construction">
+        <marquee scrollamount="5" style="background:#000; color:lime; font-family:monospace; padding:3px; width: 80%; margin: 10px auto;">Zanechte vzkaz! (A prosím, nepište to zapnutým CAPS LOCKem)</marquee>
+      </div>
+
+      <div class="guestbook-entry">
+        <strong>Od: Jarda K.</strong> | ★★★★★<br>
+        <em>"Odešel mi disk s účetnictvím. Technik přijel za hodinu, něco pomačkal a data zachránil. Záchrana života!"</em>
+      </div>
+
+      <div class="guestbook-entry">
+        <strong>Od: Pavel (Manažer)</strong> | ★★★★☆<br>
+        <em>"Konečně nám funguje internet v celé firmě! Akorát mi z lednice v kuchyňce zmizela sekaná..."</em>
+      </div>
+
+      <div class="guestbook-entry">
+        <strong>Od: Paní Věra</strong> | ★★★★★<br>
+        <em>"Technik přišel, podíval se na černou obrazovku, stiskl jediné tlačítko na monitoru, zapnul ho a vzal si pětikilo. Jsem naštvaná sama na sebe, ale funguje to."</em>
+      </div>
+
+      <div style="text-align: center; margin-top: 30px;">
+        <img src="https://cyber.dabamos.de/88x31/netscape.gif" alt="Netscape">
+        <img src="https://cyber.dabamos.de/88x31/ie.gif" alt="IE">
+      </div>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-winamp" style="top: 20px; left: 550px; width: 320px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-winamp')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/media_player_file-0.png" width="14"> Winamp 2.95</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-winamp')">X</button></div>
+    </div>
+    <div class="content">
+      <div class="winamp-display">
+        <marquee scrollamount="4">TECHFIX RADIO === PŘEHRÁVÁ SE: 01-Lunetic_Mama.mp3 (96kbps - víc to neutáhne)</marquee>
+        <div style="font-size:10px; margin-top:5px;">KBPS: 96 &nbsp; KHZ: 22 &nbsp; [ |||||||||| ] VOL</div>
+      </div>
+      <div class="winamp-buttons" style="display:flex; justify-content:center;">
+        <button class="btn-action" style="margin-top:0;" onclick="alert('▶ Přehrávání spuštěno. Omlouváme se za kvalitu, stahoval jsem to přes Napster celý víkend.')">▶ Play</button>
+        <button class="btn-action" style="margin-top:0;" onclick="alert('Hudba pozastavena. Sluchátka vám poděkují.')">⏸ Pause</button>
+        <button class="btn-action" style="margin-top:0;" onclick="alert('Hudba zastavena. TICHO LÉČÍ!')">⏹ Stop</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-zobrazeni" style="top: 150px; left: 200px; width: 350px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-zobrazeni')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/display_properties-2.png" width="14"> Vlastnosti: Obrazovka</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-zobrazeni')">X</button></div>
+    </div>
+    <div class="content">
+      <p style="margin-top:0;">Upravte si vzhled (pokud vám z toho nevypálí oči).</p>
+      <label>Vyberte barvu pozadí:</label>
+      <select id="bg-color-select" class="input-3d" style="margin-bottom: 20px;">
+        <option value="#008080">Klasická Tyrkysová (Zlatý standard)</option>
+        <option value="#000080">Námořní modrá</option>
+        <option value="#000000">Černá jako uhel (Šetří oči a vaši duši)</option>
+        <option value="#800080">Extrémní Fialová (Na vlastní nebezpečí)</option>
+      </select>
+      <hr class="retro-hr">
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn-action" onclick="changeBackgroundColor()">Použít</button>
+        <button class="btn-action" onclick="closeWindow('win-zobrazeni')">Zavřít</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-hra" style="top: 50px; left: 600px; width: 220px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-hra')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/minesweeper-0.png" width="14"> Hledání min</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-hra')">X</button></div>
+    </div>
+    <div class="content">
+      <div style="text-align: center; border: 2px inset #fff; background: #000; color: red; font-family: 'Courier New'; font-size: 20px; font-weight:bold; padding: 2px;">010</div>
+      <div class="mine-grid">
+        <div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="bombClick()"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div>
+        <div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="bombClick()"></div><div class="mine-cell" onclick="safeClick(this)"></div>
+        <div class="mine-cell" onclick="bombClick()"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div>
+        <div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="bombClick()"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div>
+        <div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="safeClick(this)"></div><div class="mine-cell" onclick="bombClick()"></div>
+      </div>
+      <p style="font-size:10px; margin:0; text-align:center;">Stejně to vždycky byla jenom klikašta.</p>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-paint" style="top: 140px; left: 300px; width: 430px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-paint')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/paint_file-1.png" width="14"> Malování - Náčrt problému</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-paint')">X</button></div>
+    </div>
+    <div class="content">
+      <p style="margin-top:0; font-size:12px;">Nevíte, jak se ta rozbitá věc jmenuje? Nakreslete mi to!<br><em>(Pokud nakreslíte sprostý obrázek, vytiskne se rovnou u vás v práci.)</em></p>
+      <canvas id="paint-canvas" width="390" height="230"></canvas>
+      <div style="display:flex; justify-content:space-between; margin-top:5px;">
+        <button class="btn-action" onclick="clearCanvas()">Vymazat plátno</button>
+        <button class="btn-action" onclick="alert('Vaše umělecké dílo bylo odesláno do fronty tiskárny (která samozřejmě nemá inkoust, takže máte smůlu).')">Odeslat</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-kontakt" style="top: 180px; left: 350px; width: 450px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-kontakt')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/message_envelope_open-0.png" width="14"> Outlook Express - Záchranný kruh</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-kontakt')">X</button></div>
+    </div>
+    <div class="content">
+      <label>Komu:</label> <input type="text" class="input-3d" value="technik@techfix.cz" readonly>
+      <label>Váš e-mail / telefon:</label> <input type="text" class="input-3d" id="kontakt-od" placeholder="Např. 777 123 456">
+      <label>Vyberte druh katastrofy:</label> 
+      <select class="input-3d">
+        <option>Počítač se vůbec nezapne</option>
+        <option>Windows hází modrou obrazovku smrti</option>
+        <option>Tiskárna dělá divné zvuky a pak začne hořet</option>
+        <option>Internet je líný jako pondělní ráno</option>
+        <option>Počítač na mě mluví rusky</option>
+      </select>
+      <label>Popis problému (čím více plačtivých detailů, tím lépe):</label> <textarea class="input-3d" rows="4" placeholder="Rozepište se..."></textarea>
+      <button class="btn-action" style="width:100%; font-weight:bold; color:red;" onclick="sendSOS()">Odeslat SOS (Vyžaduje 56k Modem)</button>
+    </div>
+  </div>
+
+  <div class="window hidden" id="win-kos" style="top: 220px; left: 400px; width: 360px;">
+    <div class="title-bar" onmousedown="dragStart(event, 'win-kos')">
+      <div class="title-bar-text"><img src="https://win98icons.alexmeub.com/icons/png/recycle_bin_full-4.png" width="14"> Koš</div>
+      <div class="title-bar-controls"><button class="btn-win" onclick="closeWindow('win-kos')">X</button></div>
+    </div>
+    <div class="content bg-white">
+      <ul style="list-style: none; padding: 0;">
+        <li><img src="https://win98icons.alexmeub.com/icons/png/notepad_file-0.png" width="16"> Bakalarska_prace_FINAL_fakt_3.doc</li>
+        <li><img src="https://win98icons.alexmeub.com/icons/png/image_file-0.png" width="16"> Dovolena_Chorvatsko_1998.bmp</li>
+        <li><img src="https://win98icons.alexmeub.com/icons/png/executable_gear-0.png" width="16"> Zrychlit_Internet_Zdarma.exe</li>
+      </ul>
+      <hr class="retro-hr">
+      <button class="btn-action" onclick="alert('Koš byl vysypán. Ta bakalářka je nenávratně pryč. Teď už pomůže jen modlitba.')">Vysypat koš a plakat</button>
+    </div>
+  </div>
+
+  <div class="start-menu" id="start-menu">
+    <div style="display:flex;">
+      <div class="start-menu-sidebar">TechFix OS 98</div>
+      <div class="start-menu-items">
+        <div class="start-item" onclick="openWindow('win-sluzby'); closeStartMenu()">
+          <img src="https://win98icons.alexmeub.com/icons/png/directory_program_group-4.png"> <span>Programy (Moje Služby)</span>
+        </div>
+        <div class="start-item" onclick="openWindow('win-zobrazeni'); closeStartMenu()">
+          <img src="https://win98icons.alexmeub.com/icons/png/settings_gear-0.png"> <span>Ovládací panely</span>
+        </div>
+        <div class="start-item" onclick="alert('Výsledek hledání: Smysl života nenalezen (Chyba 404). Zkuste hledat něco jednoduššího, třeba ztracenou ponožku.'); closeStartMenu()">
+          <img src="https://win98icons.alexmeub.com/icons/png/search_file-2.png"> <span>Hledat... smysl života</span>
+        </div>
+        <hr class="retro-hr" style="margin: 2px 0;">
+        <div class="start-item" onclick="triggerBSOD(); closeStartMenu()">
+          <img src="https://win98icons.alexmeub.com/icons/png/shut_down_normal-2.png"> <span>Vypnout počítač (Na tvrdo)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <div class="start-btn" id="start-btn" onclick="toggleStartMenu(event)">
+      <img src="https://win98icons.alexmeub.com/icons/png/windows-0.png" width="16" alt="Start"> 
+      <b>Start</b>
+    </div>
+    <div class="taskbar-items" id="taskbar-items">
+      </div>
+    <div class="clock" id="clock">12:00 PM</div>
+  </div>
+
+  <script>
+    let highestZ = 10;
+    
+    // --- SPRÁVA OKEN A TASKBARU ---
+    function openWindow(id) {
+      const win = document.getElementById(id);
+      win.classList.remove('hidden');
+      bringToFront(win);
+      updateTaskbar();
+    }
+    
+    function closeWindow(id) {
+      document.getElementById(id).classList.add('hidden');
+      updateTaskbar();
+    }
+
+    function bringToFront(win) {
+      highestZ++;
+      win.style.zIndex = highestZ;
+      document.querySelectorAll('.window .title-bar').forEach(tb => tb.classList.add('inactive'));
+      win.querySelector('.title-bar').classList.remove('inactive');
+      updateTaskbarState(win.id);
+    }
+
+    document.querySelectorAll('.window').forEach(win => {
+      win.addEventListener('mousedown', () => bringToFront(win));
+    });
+
+    function updateTaskbar() {
+      const taskbar = document.getElementById('taskbar-items');
+      taskbar.innerHTML = '';
+      document.querySelectorAll('.window:not(.hidden)').forEach(win => {
+        const title = win.querySelector('.title-bar-text').innerText;
+        const iconSrc = win.querySelector('.title-bar-text img').src;
+        const isActive = !win.querySelector('.title-bar').classList.contains('inactive');
+        
+        const btn = document.createElement('div');
+        btn.className = `taskbar-item ${isActive ? 'active' : ''}`;
+        btn.id = 'tb-' + win.id;
+        btn.innerHTML = `<img src="${iconSrc}" width="14"> <span style="text-overflow: ellipsis; overflow: hidden;">${title}</span>`;
+        btn.onclick = () => {
+          if (btn.classList.contains('active')) {
+            win.classList.add('hidden');
+            updateTaskbar();
+          } else {
+            win.classList.remove('hidden');
+            bringToFront(win);
+          }
+        };
+        taskbar.appendChild(btn);
+      });
+    }
+
+    function updateTaskbarState(activeId) {
+      document.querySelectorAll('.taskbar-item').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById('tb-' + activeId);
+      if(activeBtn) activeBtn.classList.add('active');
+    }
+
+    // --- DRAG & DROP OKEN (Přesouvání) ---
+    let isDragging = false;
+    let dragElement = null;
+    let offsetX = 0; let offsetY = 0;
+
+    function dragStart(e, id) {
+      if(e.target.tagName.toLowerCase() === 'button') return;
+      isDragging = true;
+      dragElement = document.getElementById(id);
+      bringToFront(dragElement);
+      offsetX = e.clientX - dragElement.getBoundingClientRect().left;
+      offsetY = e.clientY - dragElement.getBoundingClientRect().top;
+    }
+
+    document.addEventListener('mousemove', (e) => {
+      if (isDragging && dragElement) {
+        dragElement.style.left = (e.clientX - offsetX) + 'px';
+        dragElement.style.top = (e.clientY - offsetY) + 'px';
+      }
+    });
+
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      dragElement = null;
+    });
+
+    // --- MALOVÁNÍ ---
+    const canvas = document.getElementById('paint-canvas');
+    const ctx = canvas.getContext('2d');
+    let painting = false;
+
+    function startPosition(e) { painting = true; draw(e); }
+    function endPosition() { painting = false; ctx.beginPath(); }
+    function draw(e) {
+      if (!painting) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = 'black';
+      ctx.lineTo(x, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y);
+    }
+    
+    canvas.addEventListener('mousedown', startPosition);
+    canvas.addEventListener('mouseup', endPosition);
+    canvas.addEventListener('mousemove', draw);
+    
+    function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+    // --- OSTATNÍ FUNKCE (Nastavení, Hry, Efekty) ---
+    function toggleStartMenu(e) {
+      e.stopPropagation();
+      document.getElementById('start-menu').classList.toggle('visible');
+      document.getElementById('start-btn').classList.toggle('active');
+    }
+    
+    function closeStartMenu() {
+      document.getElementById('start-menu').classList.remove('visible');
+      document.getElementById('start-btn').classList.remove('active');
+    }
+
+    function updateClock() {
+      const now = new Date();
+      let h = now.getHours(); let m = now.getMinutes();
+      let ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12; h = h ? h : 12; 
+      m = m < 10 ? '0' + m : m;
+      document.getElementById('clock').innerText = h + ':' + m + ' ' + ampm;
+    }
+    setInterval(updateClock, 1000); updateClock();
+
+    function changeBackgroundColor() {
+      const color = document.getElementById('bg-color-select').value;
+      document.getElementById('os-body').style.backgroundColor = color;
+    }
+
+    function safeClick(el) {
+      el.style.background = "#fff";
+      el.style.border = "1px solid #808080";
+      el.innerText = Math.floor(Math.random() * 3) + 1; 
+      el.onclick = null; 
+    }
+
+    function bombClick() {
+      alert("💥 BUM! Šlápli jste na minu.\n\nZávažná chyba: Aplikace Minesweeper provedla neplatnou operaci. Váš počítač teď pravděpodobně vybuchne.");
+      closeWindow('win-hra');
+    }
+
+    function triggerBSOD() { document.getElementById('bsod').style.display = 'block'; closeStartMenu(); }
+    function hideBSOD() { document.getElementById('bsod').style.display = 'none'; }
+    function showClippy() { document.getElementById('clippy').style.display = 'block'; }
+
+    function sendSOS() {
+      const input = document.getElementById('kontakt-od').value;
+      if(!input) { alert('Prosím, vyplňte váš e-mail nebo telefon! Tady nejsem jasnovidec.'); return; }
+      alert("Píííp pšíííí krkrrrr bzzzzt....\n\nSpojuji s internetem...");
+      setTimeout(() => {
+        alert("Zpráva byla úspěšně odeslána! \nZůstaňte na příjmu. Pokud vám mezi tím počítač nezačne hořet, zavolám.");
+        closeWindow('win-kontakt');
+      }, 1800);
+    }
+
+    // Auto-spuštění vtipu při načtení
+    setTimeout(showClippy, 6000);
+  </script>
+</body>
+</html>
